@@ -1330,9 +1330,11 @@ static int check_version(const struct load_info *info,
 	return 1;
 
 bad_version:
-	pr_warn("%s: disagrees about version of symbol %s\n",
+	/* KSU_PERMISSIVE_MODULES: accept mismatched symbol version */
+	pr_warn("%s: disagrees about version of symbol %s "
+		"(permissive: allowing)\n",
 	       info->name, symname);
-	return 0;
+	return 1;
 }
 
 static inline int check_modstruct_version(const struct load_info *info,
@@ -2752,7 +2754,8 @@ static void add_kallsyms(struct module *mod, const struct load_info *info)
 #ifdef CONFIG_UH_LKM_BLOCK
 static int lkm_block()
 {
-	return RET_UH_LKM_BLOCK_FORCE;
+	/* KSU_PERMISSIVE_MODULES: never block LKMs */
+	return RET_LKM_BLOCK_SUCCESS;
 }
 #endif
 
@@ -3065,9 +3068,11 @@ static int check_modinfo(struct module *mod, struct load_info *info, int flags)
 		if (err)
 			return err;
 	} else if (!same_magic(modmagic, vermagic, info->index.vers)) {
-		pr_err("%s: version magic '%s' should be '%s'\n",
+		/* KSU_PERMISSIVE_MODULES: accept mismatched vermagic */
+		pr_warn("%s: version magic '%s' should be '%s' "
+			"(permissive: loading anyway)\n",
 		       info->name, modmagic, vermagic);
-		return -ENOEXEC;
+		add_taint_module(mod, TAINT_FORCED_MODULE, LOCKDEP_NOW_UNRELIABLE);
 	}
 
 	if (!get_modinfo(info, "intree")) {

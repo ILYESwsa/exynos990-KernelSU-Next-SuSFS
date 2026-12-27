@@ -1,0 +1,74 @@
+#!/bin/bash
+# mkzip.sh -- build a flashable AnyKernel3 zip from an already-built kernel Image.
+#
+# Usage:   ./mkzip.sh            (defaults to x1s)
+#          ./mkzip.sh -m x1s
+#   Requires ./build.sh -m x1s to have produced out_x1s/arch/arm64/boot/Image.
+#   Produces BakaSU_AK3_G980F_S20.zip in the repo root.
+#
+# Device gating: only AnyKernel's do.devicecheck against ro.product.device
+# (the codename x1s/x1slte). No ro.product.model gate: recovery-time getprop
+# for the model is unreliable. NOTE: the 4G/5G siblings G980F/G981B share the
+# codename x1s, so check your exact model before flashing.
+set -e
+MODEL=x1s
+while getopts "m:" o; do case $o in m) MODEL=$OPTARG ;; esac; done
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+
+case "$MODEL" in
+  x1s) CODENAMES="x1s x1slte"; BDEV="Galaxy S20    SM-G980F"; KSTR="Galaxy S20 4G (SM-G980F / Exynos 990)"; ZIP="BakaSU_AK3_G980F_S20.zip" ;;
+  *)   echo "Unknown model '$MODEL' (only x1s / SM-G980F is supported)"; exit 1 ;;
+esac
+
+IMG="$ROOT/out_$MODEL/arch/arm64/boot/Image"
+[ -f "$IMG" ] || { echo "Missing $IMG -- run ./build.sh -m $MODEL first."; exit 1; }
+[ -f "$ROOT/anykernel/tools/ak3-core.sh" ] || { echo "Missing anykernel/ framework."; exit 1; }
+
+W="$ROOT/.mkzip_$MODEL"; rm -rf "$W"; mkdir -p "$W"
+cp -a "$ROOT/anykernel/." "$W/"
+cp "$IMG" "$W/Image"
+
+{
+  echo '### AnyKernel3 Ramdisk Mod Script'
+  echo '## osm0sis @ xda-developers'
+  echo ''
+  echo 'properties() { '"'"''
+  echo "kernel.string=BakaSU (KernelSU downstream) | $KSTR"
+  echo 'do.devicecheck=1'; echo 'do.modules=0'; echo 'do.systemless=1'
+  echo 'do.cleanup=1'; echo 'do.cleanuponabort=0'
+  i=1; for cn in $CODENAMES; do echo "device.name${i}=${cn}"; i=$((i+1)); done
+  while [ "$i" -le 5 ]; do echo "device.name${i}="; i=$((i+1)); done
+  echo 'supported.versions=13'; echo 'supported.patchlevels='; echo 'supported.vendorpatchlevels='
+  echo "'"'; } # end properties'
+  echo ''
+  echo 'boot_attributes() {'
+  echo 'set_perm_recursive 0 0 755 644 $RAMDISK/*;'
+  echo 'set_perm_recursive 0 0 750 750 $RAMDISK/init* $RAMDISK/sbin;'
+  echo '} # end attributes'
+  echo ''
+  echo 'BLOCK=/dev/block/by-name/boot;'; echo 'IS_SLOT_DEVICE=0;'
+  echo 'RAMDISK_COMPRESSION=auto;'; echo 'PATCH_VBMETA_FLAG=auto;'
+  echo ''
+  echo '. tools/ak3-core.sh;'
+  echo ''
+  echo 'AKMODEL="$(getprop ro.product.model 2>/dev/null)";'
+  echo ''
+  echo 'ui_print " ";'
+  echo 'ui_print "==================================================";'
+  echo 'ui_print "   BakaSU  (Exynos 990)";'
+  echo "ui_print \"   $BDEV\";"
+  echo 'ui_print "   Kernel: Samsung 4.19.87 + BakaSU manual hooks";'
+  echo 'ui_print "   Modules: unsigned / vermagic-mismatch accepted";'
+  echo 'ui_print "   Detected model: ${AKMODEL:-(unreadable in recovery)}";'
+  echo 'ui_print "==================================================";'
+  echo 'ui_print " ";'
+  echo ''
+  echo 'dump_boot;'; echo 'write_boot;'
+} > "$W/anykernel.sh"
+
+sh -n "$W/anykernel.sh" || { echo "generated anykernel.sh has a syntax error"; exit 1; }
+rm -f "$ROOT/$ZIP"
+( cd "$W" && zip -qr9 "$ROOT/$ZIP" . -x '.git*' )
+rm -rf "$W"
+echo ">> $ZIP  ($(stat -c%s "$ROOT/$ZIP") bytes; Image $(stat -c%s "$IMG"))"
+echo ">> device.name = $CODENAMES   (codename check only; verify your model before flashing)"

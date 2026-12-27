@@ -1,0 +1,82 @@
+name: Build BakaSU kernel (SM-G980F)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.gitignore'
+
+env:
+  # Pinned toolchains (verified stable for this tree; DO NOT bump to clang 14+,
+  # it miscompiles Exynos 990 early asm -> bootloop):
+  CLANG_URL: https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/252aba16f513a857bc923172f67b0e55e23de35f/clang-r370808.tar.gz
+  GCC49_URL: https://android.googlesource.com/platform/prebuilts/gcc/linux-x86/aarch64/aarch64-linux-android-4.9/+archive/84fb09fafc92a3d9b4d160f049d46c3c784cc941.tar.gz
+
+jobs:
+  build:
+    name: x1slte (Galaxy S20 4G SM-G980F)
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout kernel source
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up build environment
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential ccache flex \
+            libncurses5-dev libssl-dev lzop zip unzip curl git python3
+          # lld: clang ships its own; binutils come from gcc-4.9 prebuilt
+          nproc
+          free -h
+
+      - name: Install toolchains
+        run: |
+          mkdir -p ../tc/clang10 ../tc/gcc49
+          echo '>> downloading clang-r370808 (AOSP 10.0.1)...'
+          curl -sL "$CLANG_URL" -o clang.tar.gz
+          tar -xzf clang.tar.gz -C ../tc/clang10
+          ../tc/clang10/bin/clang --version | head -1
+          echo '>> downloading aarch64-linux-android-4.9 (binutils 2.27)...'
+          curl -sL "$GCC49_URL" -o gcc49.tar.gz
+          tar -xzf gcc49.tar.gz -C ../tc/gcc49
+          ls ../tc/gcc49/bin/aarch64-linux-android-ld
+
+      - name: Build kernel (x1slte)
+        run: |
+          ./build.sh -m x1s 2>&1 | tee build.log
+        env:
+          CLANG_DIR: ${{ github.workspace }}/../tc/clang10
+          GCC_DIR: ${{ github.workspace }}/../tc/gcc49
+
+      - name: Package flashable AnyKernel3 zip
+        run: |
+          ./mkzip.sh -m x1s
+          ls -la BakaSU_AK3_G980F_S20.zip
+
+      - name: Upload flashable zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: BakaSU_AK3_G980F_S20
+          path: BakaSU_AK3_G980F_S20.zip
+          if-no-files-found: error
+
+      - name: Upload kernel Image (for boot.img repack)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Image-x1slte
+          path: out_x1s/arch/arm64/boot/Image
+          if-no-files-found: error
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-failure-log
+          path: build.log
+          if-no-files-found: ignore
