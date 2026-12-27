@@ -54,6 +54,9 @@ echo ">> building $MODEL ($FLAVOR flavor, base=$BASE)  clang=$("$CLANG_DIR/bin/c
 make $COMMON "KBUILD_HOSTCFLAGS=$HCF" "HOSTCFLAGS=$HCF" -j"$(nproc)" "$BASE"
 if [ "$FLAVOR" = "ksu" ]; then
   cat arch/arm64/configs/ksu.config >> "$OUT/.config"
+else
+  # vanilla diagnostic: same base fixes, but every CONFIG_KSU line removed
+  cat arch/arm64/configs/vanilla.config >> "$OUT/.config"
 fi
 make $COMMON "KBUILD_HOSTCFLAGS=$HCF" "HOSTCFLAGS=$HCF" -j"$(nproc)" olddefconfig
 make $COMMON "KBUILD_HOSTCFLAGS=$HCF" "HOSTCFLAGS=$HCF" "KCFLAGS=$KCF" -j"$(nproc)" Image
