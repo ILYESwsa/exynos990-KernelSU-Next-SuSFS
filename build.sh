@@ -2,11 +2,15 @@
 # ============================================================================
 #  BakaSU  —  Galaxy S20 4G (SM-G980F, Exynos 990 / universal9830)
 #
-#  Usage:   ./build.sh            (defaults to x1s / SM-G980F)
-#           ./build.sh -m x1s
+#  Usage:   ./build.sh                       (x1s / SM-G980F, BakaSU + permissive modules)
+#           ./build.sh -m x1s -f ksu         (same, explicit)
+#           ./build.sh -m x1s -f vanilla     (DIAGNOSTIC: no ksu.config, stock config)
 #
 #  Config is layered:  arch/arm64/configs/exynos9830-x1slte_defconfig  (Samsung base)
 #                    + arch/arm64/configs/ksu.config                    (BakaSU + permissive modules)
+#  -f vanilla skips the ksu.config fragment entirely (CONFIG_KSU stays off;
+#  the source hooks are all #ifdef CONFIG_KSU, so the kernel is effectively stock).
+#  Flash the vanilla build to test whether the kernel BASE boots on your phone.
 #
 #  Toolchain: AOSP Clang r370808 (10.0.1) + GCC 4.9 (binutils 2.27).
 #    Set CLANG_DIR / GCC_DIR, or place them at ../tc/clang10 and ../tc/gcc49.
@@ -15,10 +19,18 @@
 set -e
 
 MODEL=x1s
-while getopts "m:" o; do case $o in m) MODEL=$OPTARG ;; esac; done
+FLAVOR=ksu
+while getopts "m:f:" o; do case $o in
+  m) MODEL=$OPTARG ;;
+  f) FLAVOR=$OPTARG ;;
+esac; done
 case "$MODEL" in
   x1s) BASE=exynos9830-x1slte_defconfig ;;
   *)   echo "Unknown model '$MODEL' (only x1s / SM-G980F is supported)"; exit 1 ;;
+esac
+case "$FLAVOR" in
+  ksu|vanilla) ;;
+  *) echo "Unknown flavor '$FLAVOR' (use ksu|vanilla)"; exit 1 ;;
 esac
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
@@ -32,15 +44,17 @@ export ARCH=arm64 LC_ALL=C
 # or defconfig parsing fails with "syntax error" and drops subsystems (sdcardfs/mali/hall).
 export PLATFORM_VERSION=13 ANDROID_MAJOR_VERSION=t SEC_BUILD_CONF_VENDOR_BUILD_OS=13
 
-OUT="out_$MODEL"
+OUT="out_${MODEL}_${FLAVOR}"
 HCF='-fcommon -Wno-error -Wno-deprecated-declarations -Wno-implicit-function-declaration'
 KCF='-Wno-unknown-warning-option -fno-builtin-stpcpy -fno-builtin-strlcpy -Wno-error -Wno-strict-prototypes -Wno-old-style-definition -Wno-implicit-function-declaration -Wno-int-conversion -Wno-incompatible-pointer-types -Wno-unused-function -Wno-implicit-int -Wno-format'
 COMMON="ARCH=arm64 O=$OUT CC=clang CROSS_COMPILE=aarch64-linux-android- CLANG_TRIPLE=aarch64-linux-gnu-"
 
 cd "$ROOT"
-echo ">> building $MODEL  (base=$BASE + ksu.config)  clang=$("$CLANG_DIR/bin/clang" --version | head -1)"
+echo ">> building $MODEL ($FLAVOR flavor, base=$BASE)  clang=$("$CLANG_DIR/bin/clang" --version | head -1)"
 make $COMMON "KBUILD_HOSTCFLAGS=$HCF" "HOSTCFLAGS=$HCF" -j"$(nproc)" "$BASE"
-cat arch/arm64/configs/ksu.config >> "$OUT/.config"
+if [ "$FLAVOR" = "ksu" ]; then
+  cat arch/arm64/configs/ksu.config >> "$OUT/.config"
+fi
 make $COMMON "KBUILD_HOSTCFLAGS=$HCF" "HOSTCFLAGS=$HCF" -j"$(nproc)" olddefconfig
 make $COMMON "KBUILD_HOSTCFLAGS=$HCF" "HOSTCFLAGS=$HCF" "KCFLAGS=$KCF" -j"$(nproc)" Image
 

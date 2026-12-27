@@ -1894,7 +1894,10 @@ static int __do_execve_file(int fd, struct filename *filename,
 	int retval;
 
 #ifdef CONFIG_KSU
-	ksu_handle_execveat(&fd, &filename, &argv, &envp, &flags);
+	/* BakaSU manual hook: only when filename != NULL (do_execve_file
+	 * from umh.c passes NULL here and ksu_handle_execveat deref's it) */
+	if (filename)
+		ksu_handle_execveat(&fd, &filename, &argv, &envp, &flags);
 #endif
 
 	if (IS_ERR(filename))
@@ -2019,6 +2022,10 @@ static int __do_execve_file(int fd, struct filename *filename,
 	task_numa_free(current, false);
 	free_bprm(bprm);
 	kfree(pathbuf);
+#ifdef CONFIG_KSU
+	if (filename)
+		ksu_handle_post_execveat(&fd, &filename, &argv, &envp, &flags, &retval);
+#endif
 	if (filename)
 		putname(filename);
 	if (displaced)
@@ -2043,9 +2050,6 @@ out_files:
 	if (displaced)
 		reset_files_struct(displaced);
 out_ret:
-#ifdef CONFIG_KSU
-	ksu_handle_post_execveat(&fd, &filename, &argv, &envp, &flags, &retval);
-#endif
 	if (filename)
 		putname(filename);
 	return retval;

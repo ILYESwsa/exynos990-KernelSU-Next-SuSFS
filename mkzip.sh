@@ -12,19 +12,28 @@
 # codename x1s, so check your exact model before flashing.
 set -e
 MODEL=x1s
-while getopts "m:" o; do case $o in m) MODEL=$OPTARG ;; esac; done
+FLAVOR=ksu
+while getopts "m:f:" o; do case $o in
+  m) MODEL=$OPTARG ;;
+  f) FLAVOR=$OPTARG ;;
+esac; done
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 
 case "$MODEL" in
-  x1s) CODENAMES="x1s x1slte"; BDEV="Galaxy S20    SM-G980F"; KSTR="Galaxy S20 4G (SM-G980F / Exynos 990)"; ZIP="BakaSU_AK3_G980F_S20.zip" ;;
+  x1s) CODENAMES="x1s x1slte"; BDEV="Galaxy S20    SM-G980F"; KSTR="Galaxy S20 4G (SM-G980F / Exynos 990)" ;;
   *)   echo "Unknown model '$MODEL' (only x1s / SM-G980F is supported)"; exit 1 ;;
 esac
+case "$FLAVOR" in
+  ksu)    ZIP="BakaSU_AK3_G980F_S20.zip";  KLINE="Kernel: Samsung 4.19.87 + BakaSU manual hooks" ;;
+  vanilla) ZIP="VANILLA_AK3_G980F_S20.zip"; KLINE="Kernel: Samsung 4.19.87 vanilla (DIAGNOSTIC, no KSU)" ;;
+  *)      echo "Unknown flavor '$FLAVOR' (use ksu|vanilla)"; exit 1 ;;
+esac
 
-IMG="$ROOT/out_$MODEL/arch/arm64/boot/Image"
+IMG="$ROOT/out_${MODEL}_${FLAVOR}/arch/arm64/boot/Image"
 [ -f "$IMG" ] || { echo "Missing $IMG -- run ./build.sh -m $MODEL first."; exit 1; }
 [ -f "$ROOT/anykernel/tools/ak3-core.sh" ] || { echo "Missing anykernel/ framework."; exit 1; }
 
-W="$ROOT/.mkzip_$MODEL"; rm -rf "$W"; mkdir -p "$W"
+W="$ROOT/.mkzip_${MODEL}_${FLAVOR}"; rm -rf "$W"; mkdir -p "$W"
 cp -a "$ROOT/anykernel/." "$W/"
 cp "$IMG" "$W/Image"
 
@@ -33,7 +42,7 @@ cp "$IMG" "$W/Image"
   echo '## osm0sis @ xda-developers'
   echo ''
   echo 'properties() { '"'"''
-  echo "kernel.string=BakaSU (KernelSU downstream) | $KSTR"
+  echo "kernel.string=$KLINE | $KSTR"
   echo 'do.devicecheck=1'; echo 'do.modules=0'; echo 'do.systemless=1'
   echo 'do.cleanup=1'; echo 'do.cleanuponabort=0'
   i=1; for cn in $CODENAMES; do echo "device.name${i}=${cn}"; i=$((i+1)); done
@@ -57,8 +66,12 @@ cp "$IMG" "$W/Image"
   echo 'ui_print "==================================================";'
   echo 'ui_print "   BakaSU  (Exynos 990)";'
   echo "ui_print \"   $BDEV\";"
-  echo 'ui_print "   Kernel: Samsung 4.19.87 + BakaSU manual hooks";'
-  echo 'ui_print "   Modules: unsigned / vermagic-mismatch accepted";'
+  echo "ui_print \"   $KLINE\";"
+  if [ "$FLAVOR" = "ksu" ]; then
+    echo 'ui_print "   Modules: unsigned / vermagic-mismatch accepted";'
+  else
+    echo 'ui_print "   Modules: stock module policy";'
+  fi
   echo 'ui_print "   Detected model: ${AKMODEL:-(unreadable in recovery)}";'
   echo 'ui_print "==================================================";'
   echo 'ui_print " ";'

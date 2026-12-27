@@ -47,37 +47,57 @@ jobs:
           tar -xzf gcc49.tar.gz -C ../tc/gcc49
           ls ../tc/gcc49/bin/aarch64-linux-android-ld
 
-      - name: Build kernel (x1slte)
+      - name: Build kernel (x1slte, BakaSU flavor)
         run: |
           set -o pipefail
-          ./build.sh -m x1s 2>&1 | tee build.log
+          ./build.sh -m x1s -f ksu 2>&1 | tee build-ksu.log
         env:
           CLANG_DIR: ${{ github.workspace }}/../tc/clang10
           GCC_DIR: ${{ github.workspace }}/../tc/gcc49
 
-      - name: Package flashable AnyKernel3 zip
+      - name: Package flashable AnyKernel3 zip (BakaSU)
         run: |
-          ./mkzip.sh -m x1s
+          ./mkzip.sh -m x1s -f ksu
           ls -la BakaSU_AK3_G980F_S20.zip
 
-      - name: Upload flashable zip
+      - name: Build kernel (x1slte, VANILLA diagnostic flavor)
+        run: |
+          set -o pipefail
+          ./build.sh -m x1s -f vanilla 2>&1 | tee build-vanilla.log
+        env:
+          CLANG_DIR: ${{ github.workspace }}/../tc/clang10
+          GCC_DIR: ${{ github.workspace }}/../tc/gcc49
+
+      - name: Package flashable AnyKernel3 zip (vanilla)
+        run: |
+          ./mkzip.sh -m x1s -f vanilla
+          ls -la VANILLA_AK3_G980F_S20.zip
+
+      - name: Upload flashable zip (BakaSU)
         uses: actions/upload-artifact@v4
         with:
           name: BakaSU_AK3_G980F_S20
           path: BakaSU_AK3_G980F_S20.zip
           if-no-files-found: error
 
+      - name: Upload flashable zip (vanilla diagnostic)
+        uses: actions/upload-artifact@v4
+        with:
+          name: VANILLA_AK3_G980F_S20
+          path: VANILLA_AK3_G980F_S20.zip
+          if-no-files-found: error
+
       - name: Upload kernel Image (for boot.img repack)
         uses: actions/upload-artifact@v4
         with:
           name: Image-x1slte
-          path: out_x1s/arch/arm64/boot/Image
+          path: out_x1s_ksu/arch/arm64/boot/Image
           if-no-files-found: error
 
-      - name: Upload build log on failure
-        if: failure()
+      - name: Upload build logs
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: build-failure-log
-          path: build.log
+          name: build-logs
+          path: build-ksu.log build-vanilla.log
           if-no-files-found: ignore
