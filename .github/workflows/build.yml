@@ -121,3 +121,14 @@ jobs:
           name: build-logs
           path: build-ksu.log build-vanilla.log build-g985f.log
           if-no-files-found: ignore
+
+      - name: Upload final .config (symbol-level diagnostics)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: final-kernel-configs
+          path: |
+            out_x1s_ksu/.config
+            out_x1s_vanilla/.config
+            out_g985f_ksu/.config
+          if-no-files-found: ignore
