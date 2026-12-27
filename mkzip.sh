@@ -20,12 +20,17 @@ esac; done
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 
 case "$MODEL" in
-  x1s) CODENAMES="x1s x1slte"; BDEV="Galaxy S20    SM-G980F"; KSTR="Galaxy S20 4G (SM-G980F / Exynos 990)" ;;
-  *)   echo "Unknown model '$MODEL' (only x1s / SM-G980F is supported)"; exit 1 ;;
+  x1s)   CODENAMES="x1s x1slte"; BDEV="Galaxy S20    SM-G980F"; BANNER="BakaSU  (Exynos 990)"; KSTR="Galaxy S20 4G (SM-G980F / Exynos 990)" ;;
+  g985f) CODENAMES="y2s y2slte"; BDEV="Galaxy S20+   SM-G985F"; BANNER="BakaSU  (Exynos 990)"; KSTR="Galaxy S20+ 4G (SM-G985F / Exynos 990) - upstream boot-TESTED config (A/B diagnostic)" ;;
+  *)     echo "Unknown model '$MODEL' (x1s|g985f)"; exit 1 ;;
+esac
+case "$MODEL" in
+  x1s)   ZP="BakaSU" ;;
+  g985f) ZP="G985F-BakaSU" ;;
 esac
 case "$FLAVOR" in
-  ksu)    ZIP="BakaSU_AK3_G980F_S20.zip";  KLINE="Kernel: Samsung 4.19.87 + BakaSU manual hooks" ;;
-  vanilla) ZIP="VANILLA_AK3_G980F_S20.zip"; KLINE="Kernel: Samsung 4.19.87 vanilla (DIAGNOSTIC, no KSU)" ;;
+  ksu)    ZIP="${ZP}_AK3_G980F_S20.zip"; KLINE="Kernel: Samsung 4.19.87 + BakaSU manual hooks" ;;
+  vanilla) ZIP="${ZP}_VANILLA_AK3_G980F_S20.zip"; KLINE="Kernel: Samsung 4.19.87 vanilla (DIAGNOSTIC, no KSU)" ;;
   *)      echo "Unknown flavor '$FLAVOR' (use ksu|vanilla)"; exit 1 ;;
 esac
 
@@ -64,7 +69,7 @@ cp "$IMG" "$W/Image"
   echo ''
   echo 'ui_print " ";'
   echo 'ui_print "==================================================";'
-  echo 'ui_print "   BakaSU  (Exynos 990)";'
+  echo "ui_print \"   $BANNER\";"
   echo "ui_print \"   $BDEV\";"
   echo "ui_print \"   $KLINE\";"
   if [ "$FLAVOR" = "ksu" ]; then

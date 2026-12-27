@@ -71,7 +71,20 @@ jobs:
       - name: Package flashable AnyKernel3 zip (vanilla)
         run: |
           ./mkzip.sh -m x1s -f vanilla
-          ls -la VANILLA_AK3_G980F_S20.zip
+          ls -la BakaSU_VANILLA_AK3_G980F_S20.zip
+
+      - name: Build kernel (G985F y2slte, boot-TESTED config — A/B diagnostic)
+        run: |
+          set -o pipefail
+          ./build.sh -m g985f -f ksu 2>&1 | tee build-g985f.log
+        env:
+          CLANG_DIR: ${{ github.workspace }}/../tc/clang10
+          GCC_DIR: ${{ github.workspace }}/../tc/gcc49
+
+      - name: Package flashable AnyKernel3 zip (G985F y2s)
+        run: |
+          ./mkzip.sh -m g985f -f ksu
+          ls -la G985F-BakaSU_AK3_G980F_S20.zip
 
       - name: Upload flashable zip (BakaSU)
         uses: actions/upload-artifact@v4
@@ -84,7 +97,14 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: VANILLA_AK3_G980F_S20
-          path: VANILLA_AK3_G980F_S20.zip
+          path: BakaSU_VANILLA_AK3_G980F_S20.zip
+          if-no-files-found: error
+
+      - name: Upload flashable zip (G985F boot-tested-config A/B diagnostic)
+        uses: actions/upload-artifact@v4
+        with:
+          name: G985F_y2slte_BakaSU_AK3
+          path: G985F-BakaSU_AK3_G980F_S20.zip
           if-no-files-found: error
 
       - name: Upload kernel Image (for boot.img repack)
@@ -99,5 +119,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: build-logs
-          path: build-ksu.log build-vanilla.log
+          path: build-ksu.log build-vanilla.log build-g985f.log
           if-no-files-found: ignore
