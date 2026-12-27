@@ -10,14 +10,6 @@ fwabs := $(addprefix $(srctree)/,$(filter-out /%,$(fwdir)))$(filter /%,$(fwdir))
 
 fw-external-y := $(subst $(quote),,$(CONFIG_EXTRA_FIRMWARE))
 
-# BakaSU-permissive: the Samsung OSS drop does not ship the proprietary
-# touchscreen / NFC-keyboard / NPU-perf / range-sensor firmware blobs that the
-# fw-external-$(CONFIG_...) lines below would embed into vmlinux. Embedding
-# fails the build with "No rule to make target ...". The drivers all load
-# their firmware from /vendor/firmware at runtime, so simply drop every
-# external-embed line here. (fw-shipped blobs that ARE in the tree are kept.)
-fw-external-y :=
-
 fw-shipped-$(CONFIG_TOUCHSCREEN_SEC_TS_A552) += tsp_sec/hero2la.bin
 fw-shipped-$(CONFIG_TOUCHSCREEN_SEC_TS) += tsp_sec/y761_dream1.fw
 fw-external-$(CONFIG_TOUCHSCREEN_SEC_TS_Y79A) += tsp_sec/y771_y2_ub.bin tsp_sec/y79a_y2_ub.bin tsp_sec/y79a_y2.bin \
@@ -46,6 +38,16 @@ fw-external-$(CONFIG_SENSORS_VL53L5_C2) += range_sensor/vl53l5.bin \
 						range_sensor/generic_xtalk_shape_c2_02.bin
 
 fw-shipped-$(CONFIG_FIVE_TEE_DRIVER) += five/ffffffff000000000000000000000072.tlbin
+
+# BakaSU-permissive: the Samsung OSS drop does not ship the proprietary
+# touchscreen / NFC-keyboard / NPU-perf / range-sensor / mfc firmware blobs
+# that the fw-external-$(CONFIG_...) lines above would embed into vmlinux
+# (CONFIG_EXTRA_FIRMWARE_DIR=./firmware has none of them), which fails the
+# build with "No rule to make target firmware/tsp_sec/y771_y2_ub.bin".
+# The touchscreen / NPU / charger drivers load their firmware from
+# /vendor/firmware at runtime, so nothing is lost by not embedding it.
+# This assignment MUST come after all fw-external-$(...) += lines above.
+fw-external-y :=
 
 quiet_cmd_fwbin = MK_FW   $@
       cmd_fwbin = FWNAME="$(patsubst firmware/%.gen.S,%,$@)";		     \
