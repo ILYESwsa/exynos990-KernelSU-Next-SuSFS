@@ -124,11 +124,16 @@ jobs:
 
       - name: Upload final .config (symbol-level diagnostics)
         if: always()
+        run: |
+          mkdir -p cfgdump
+          [ -f out_x1s_ksu/.config ]      && cp out_x1s_ksu/.config      cfgdump/config-x1s-ksu.txt
+          [ -f out_x1s_vanilla/.config ]   && cp out_x1s_vanilla/.config   cfgdump/config-x1s-vanilla.txt
+          [ -f out_g985f_ksu/.config ]     && cp out_g985f_ksu/.config    cfgdump/config-g985f-ksu.txt
+          ls -la cfgdump || true
+      - name: Upload final-kernel-configs artifact
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: final-kernel-configs
-          path: |
-            out_x1s_ksu/.config
-            out_x1s_vanilla/.config
-            out_g985f_ksu/.config
+          path: cfgdump/
           if-no-files-found: ignore

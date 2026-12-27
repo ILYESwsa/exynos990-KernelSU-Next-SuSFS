@@ -47,7 +47,10 @@ fw-shipped-$(CONFIG_FIVE_TEE_DRIVER) += five/ffffffff000000000000000000000072.tl
 # The touchscreen / NPU / charger drivers load their firmware from
 # /vendor/firmware at runtime, so nothing is lost by not embedding it.
 # This assignment MUST come after all fw-external-$(...) += lines above.
-fw-external-y :=
+# It keeps only the CONFIG_EXTRA_FIRMWARE-derived entries (which contain
+# just valhall-1691526.wa, the blob we DO ship) and drops the CONFIG_*-
+# gated blobs that are absent from the OSS drop.
+fw-external-y := $(filter $(subst $(quote),,$(CONFIG_EXTRA_FIRMWARE)),$(fw-external-y))
 
 quiet_cmd_fwbin = MK_FW   $@
       cmd_fwbin = FWNAME="$(patsubst firmware/%.gen.S,%,$@)";		     \
