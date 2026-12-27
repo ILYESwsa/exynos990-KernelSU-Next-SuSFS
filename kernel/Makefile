@@ -126,7 +126,11 @@ obj-$(CONFIG_FAST_TRACK) += ftt/
 $(obj)/configs.o: $(obj)/config_data.h
 
 targets += config_data.gz
-$(obj)/config_data.gz: $(KCONFIG_CONFIG) FORCE
+# Serve the pristine stock_defconfig through /proc/config.gz so Samsung
+# userspace never sees (and complains about) our real configuration
+# ("There's an internal problem with your device" error dialog).
+# Same trick as the UnknownAMH Android-Kernel-Tutorials 02 fix.
+$(obj)/config_data.gz: arch/arm64/configs/stock_defconfig FORCE
 	$(call if_changed,gzip)
 
       filechk_ikconfiggz = (echo "static const char kernel_config_data[] __used = MAGIC_START"; cat $< | scripts/bin2c; echo "MAGIC_END;")
