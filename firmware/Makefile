@@ -49,13 +49,6 @@ fw-shipped-$(CONFIG_FIVE_TEE_DRIVER) += five/ffffffff000000000000000000000072.tl
 # This assignment MUST come after all fw-external-$(...) += lines above.
 fw-external-y :=
 
-# Re-add the ONE external blob we DO ship (Mali DDK dummy-job WA; loads at first
-# /dev/mali open). Upstream's boot-tested G980F Image embeds it via
-# CONFIG_EXTRA_FIRMWARE="npu/NPU.bin valhall-1691526.wa"; we cannot embed
-# npu/NPU.bin (not in the OSS drop), so keep EXTRA_FIRMWARE="" in configs and
-# embed valhall here explicitly.
-fw-external-y += valhall-1691526.wa
-
 quiet_cmd_fwbin = MK_FW   $@
       cmd_fwbin = FWNAME="$(patsubst firmware/%.gen.S,%,$@)";		     \
 		  FWSTR="$(subst /,_,$(subst .,_,$(subst -,_,$(patsubst	     \
