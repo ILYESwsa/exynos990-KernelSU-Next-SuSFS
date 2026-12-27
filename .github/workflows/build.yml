@@ -49,6 +49,7 @@ jobs:
 
       - name: Build kernel (x1slte)
         run: |
+          set -o pipefail
           ./build.sh -m x1s 2>&1 | tee build.log
         env:
           CLANG_DIR: ${{ github.workspace }}/../tc/clang10
