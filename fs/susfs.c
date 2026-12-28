@@ -1069,6 +1069,8 @@ bool susfs_is_sdcard_android_data_decrypted __read_mostly = false;
 #include <linux/hash.h>
 #include <linux/jump_label.h>
 #include <linux/workqueue.h>
+#include <linux/kthread.h>
+#include <linux/delay.h>
 extern struct cred *ksu_cred;
 #ifndef SUSFS_LOGI_RL
 #ifdef CONFIG_KSU_SUSFS_ENABLE_LOG
@@ -2103,6 +2105,164 @@ bool susfs_is_priority_uid_filtered(uid_t uid) {
 	return false;
 }
 #endif // #ifdef CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER
+
+
+/* ---- sdcard monitor (v2.4.0, fsnotify adapted to 4.19 handle_event) ---- */
+#define SDCARD_ANDROID_PATH "/data/media/0"
+DEFINE_STATIC_KEY_TRUE(susfs_is_sdcard_android_data_not_decrypted);
+
+struct watch_dir {
+	const char *path;
+	u32 mask;
+	struct path kpath;
+	struct inode *inode;
+	struct fsnotify_mark *mark;
+};
+
+static struct fsnotify_group *susfs_fsnotify_group;
+
+static struct watch_dir susfs_watch_dir_data_media_0 = { .path = "/data/media/0",
+									.mask = (FS_EVENT_ON_CHILD | FS_ISDIR | FS_OPEN_PERM) };
+
+static int add_mark_on_inode(struct inode *inode, u32 mask,
+								struct fsnotify_mark **out);
+
+static unsigned long sdcard_cleanup_scheduled;
+static struct delayed_work sdcard_cleanup_dwork;
+
+static void susfs_sdcard_cleanup_fn(struct work_struct *work)
+{
+	struct fsnotify_group *grp;
+	struct inode *inode;
+
+	if (static_key_enabled(&susfs_is_sdcard_android_data_not_decrypted))
+		static_branch_disable(&susfs_is_sdcard_android_data_not_decrypted);
+	SUSFS_LOGI("/sdcard is decrypted\n");
+	SUSFS_LOGI("cleaning up fsnotify sdcard watch\n");
+
+	grp = xchg(&susfs_fsnotify_group, NULL);
+	if (grp)
+		fsnotify_destroy_group(grp);
+
+	inode = xchg(&susfs_watch_dir_data_media_0.inode, NULL);
+	if (inode)
+		iput(inode);
+
+	if (susfs_watch_dir_data_media_0.kpath.mnt) {
+		path_put(&susfs_watch_dir_data_media_0.kpath);
+		memset(&susfs_watch_dir_data_media_0.kpath, 0, sizeof(susfs_watch_dir_data_media_0.kpath));
+	}
+}
+
+static int watch_one_dir(struct watch_dir *wd)
+{
+	int ret = kern_path(wd->path, LOOKUP_FOLLOW, &wd->kpath);
+	if (ret) {
+		SUSFS_LOGI("path not ready: %s (%d)\n", wd->path, ret);
+		return ret;
+	}
+	wd->inode = d_backing_inode(wd->kpath.dentry);
+	if (!wd->inode) {
+		SUSFS_LOGE("wd->inode is NULL\n");
+		path_put(&wd->kpath);
+		return -ENOENT;
+	}
+	ihold(wd->inode);
+
+	ret = add_mark_on_inode(wd->inode, wd->mask, &wd->mark);
+	if (ret) {
+		SUSFS_LOGE("add mark failed for %s (%d)\n", wd->path, ret);
+		iput(wd->inode);
+		wd->inode = NULL;
+		path_put(&wd->kpath);
+		return ret;
+	}
+	SUSFS_LOGI("watching %s\n", wd->path);
+	return 0;
+}
+
+SUSFS_DECL_FSNOTIFY_OPS(susfs_handle_sdcard_inode_event)
+{
+	if (!file_name || susfs_fname_len(file_name) != 7 ||
+		memcmp(susfs_fname_arg(file_name), "Android", 7))
+		return 0;
+
+	if (test_and_set_bit(0, &sdcard_cleanup_scheduled))
+		return 0;
+
+	SUSFS_LOGI("'%s' detected, mask: 0x%x\n", SDCARD_ANDROID_PATH, mask);
+	SUSFS_LOGI("deferring cleanup for 5 seconds\n");
+	queue_delayed_work(system_unbound_wq, &sdcard_cleanup_dwork, 5 * HZ);
+	return 0;
+}
+
+static const struct fsnotify_ops fsnotify_ops = {
+	.handle_event = susfs_handle_sdcard_inode_event,
+};
+
+static int add_mark_on_inode(struct inode *inode, u32 mask,
+								struct fsnotify_mark **out)
+{
+	struct fsnotify_mark *m;
+
+	m = kzalloc(sizeof(*m), GFP_KERNEL);
+	if (!m)
+		return -ENOMEM;
+
+	fsnotify_init_mark(m, susfs_fsnotify_group);
+	m->mask = mask;
+
+	if (fsnotify_add_inode_mark(m, inode, 0)) {
+		fsnotify_put_mark(m);
+		return -EINVAL;
+	}
+	*out = m;
+	return 0;
+}
+
+static int susfs_sdcard_monitor_fn(void *data)
+{
+	struct cred *cred = prepare_creds();
+	int ret = 0;
+
+	if (!cred) {
+		SUSFS_LOGE("failed to prepare creds!\n");
+		return -ENOMEM;
+	}
+
+	setup_selinux("u:r:ksu:s0", cred);
+	commit_creds(cred);
+
+	if (!susfs_is_current_ksu_domain()) {
+		SUSFS_LOGE("domain is not ksu, exiting the thread\n");
+		return -EINVAL;
+	}
+
+	SUSFS_LOGI("start monitoring path '%s' using fsnotify\n",
+				SDCARD_ANDROID_PATH);
+
+	INIT_DELAYED_WORK(&sdcard_cleanup_dwork, susfs_sdcard_cleanup_fn);
+
+	susfs_fsnotify_group = fsnotify_alloc_group(&fsnotify_ops);
+	if (IS_ERR(susfs_fsnotify_group)) {
+		return PTR_ERR(susfs_fsnotify_group);
+	}
+
+	ret = watch_one_dir(&susfs_watch_dir_data_media_0);
+
+	SUSFS_LOGI("ret: %d\n", ret);
+
+	return 0;
+}
+
+void susfs_start_sdcard_monitor_fn(void) {
+	if (IS_ERR(kthread_run(susfs_sdcard_monitor_fn, NULL, "susfs_sdcard_monitor"))) {
+		SUSFS_LOGE("failed to create thread susfs_sdcard_monitor\n");
+		SUSFS_LOGI("/sdcard is forcibly set decrypted\n");
+		if (static_key_enabled(&susfs_is_sdcard_android_data_not_decrypted))
+			static_branch_disable(&susfs_is_sdcard_android_data_not_decrypted);
+	}
+}
 
 struct work_struct susfs_extra_works;
 
