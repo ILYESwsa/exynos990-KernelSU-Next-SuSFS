@@ -119,11 +119,11 @@ int data_type, susfs_fname_t file_name, u32 cookie)
 #endif
 
 static inline bool susfs_is_current_proc_umounted(void) {
-	return test_ti_thread_flag(&current->thread_info, TIF_PROC_UMOUNTED);
+	return (likely(test_thread_flag(TIF_PROC_UMOUNTED)));
 }
 
 static inline void susfs_set_current_proc_umounted(void) {
-	set_ti_thread_flag(&current->thread_info, TIF_PROC_UMOUNTED);
+	set_thread_flag(TIF_PROC_UMOUNTED);
 }
 /* ---- v2.4.0 additions for BakaSU susfs inline-hook mode ---- */
 #ifndef CMD_SUSFS_SET_SUS_PATH_UID_FILTER
@@ -133,7 +133,9 @@ static inline void susfs_set_current_proc_umounted(void) {
 #define CMD_SUSFS_SET_PRIORITY_UID_FILTER 0x60030
 #endif
 #define SUSFS_APP_STR_BUF_SIZE 65535
-#define SUSFS_UID_FILTER_UID_NUM 10000
+#define SUSFS_UID_FILTER_MIN_UID 10000
+#define SUSFS_UID_FILTER_MAX_UID 19999
+#define SUSFS_UID_FILTER_UID_NUM (SUSFS_UID_FILTER_MAX_UID - SUSFS_UID_FILTER_MIN_UID + 1)
 #define SUSFS_UID_FILTER_BITMAP_LEN BITS_TO_LONGS(SUSFS_UID_FILTER_UID_NUM)
 #define TIF_PROC_NO_SU 34
 #define TIF_PROC_UMOUNTED_FOR_ZYGOTE_NEXT 35
@@ -143,27 +145,27 @@ static inline bool susfs_is_current_app_uid(void) {
 }
 
 static inline bool susfs_is_current_proc_no_su(void) {
-    return (likely(test_ti_thread_flag(&current->thread_info, TIF_PROC_NO_SU)));
+    return (likely(test_thread_flag(TIF_PROC_NO_SU)));
 }
 
 static inline void susfs_set_current_proc_no_su(void) {
-    set_ti_thread_flag(&current->thread_info, TIF_PROC_NO_SU);
+    set_thread_flag(TIF_PROC_NO_SU);
 }
 
 static inline void susfs_clear_current_proc_no_su(void) {
-    clear_ti_thread_flag(&current->thread_info, TIF_PROC_NO_SU);
+    clear_thread_flag(TIF_PROC_NO_SU);
 }
 
 static inline bool susfs_is_current_proc_umounted_for_zygote_next(void) {
-    return (likely(test_ti_thread_flag(&current->thread_info, TIF_PROC_UMOUNTED_FOR_ZYGOTE_NEXT)));
+    return (likely(test_thread_flag(TIF_PROC_UMOUNTED_FOR_ZYGOTE_NEXT)));
 }
 
 static inline void susfs_set_current_proc_umounted_for_zygote_next(void) {
-    set_ti_thread_flag(&current->thread_info, TIF_PROC_UMOUNTED_FOR_ZYGOTE_NEXT);
+    set_thread_flag(TIF_PROC_UMOUNTED_FOR_ZYGOTE_NEXT);
 }
 
 static inline void susfs_clear_current_proc_umounted_for_zygote_next(void) {
-    clear_ti_thread_flag(&current->thread_info, TIF_PROC_UMOUNTED_FOR_ZYGOTE_NEXT);
+    clear_thread_flag(TIF_PROC_UMOUNTED_FOR_ZYGOTE_NEXT);
 }
 
 static inline bool susfs_is_current_proc_umounted_app(void) {

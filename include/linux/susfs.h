@@ -218,12 +218,20 @@ void susfs_show_version(void __user **user_info);
 
 
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
+struct st_susfs_sus_path_uid_filter {
+	char                                    app_strings[SUSFS_APP_STR_BUF_SIZE];
+	int                                     err;
+};
 void susfs_set_sus_path_uid_filter(void __user **user_info);
 void susfs_parse_sus_path_app_strings(void);
 bool susfs_is_uid_allowed_for_sus_path(uid_t uid);
 #endif
 
 #ifdef CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER
+struct st_susfs_priority_uid_filter {
+	char                                    app_strings[SUSFS_APP_STR_BUF_SIZE];
+	int                                     err;
+};
 void susfs_set_priority_uid_filter(void __user **user_info);
 void susfs_parse_priority_app_strings(void);
 bool susfs_is_priority_uid_filtered(uid_t uid);
