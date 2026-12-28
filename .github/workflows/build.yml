@@ -3,7 +3,7 @@ name: Build BakaSU kernel (SM-G980F)
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, susfs-2.4.0 ]
     paths-ignore:
       - '**.md'
       - 'docs/**'
