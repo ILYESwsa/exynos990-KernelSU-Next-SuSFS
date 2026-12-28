@@ -1070,6 +1070,7 @@ bool susfs_is_sdcard_android_data_decrypted __read_mostly = false;
 #include <linux/jump_label.h>
 #include <linux/workqueue.h>
 #include <linux/kthread.h>
+#include <linux/fsnotify_backend.h>
 #include <linux/delay.h>
 extern struct cred *ksu_cred;
 #ifndef SUSFS_LOGI_RL
