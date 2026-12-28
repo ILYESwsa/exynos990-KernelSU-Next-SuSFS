@@ -1258,6 +1258,11 @@ static void susfs_restore_creds(struct cred *orig_cred) {
 
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 bool susfs_is_uid_allowed_for_sus_path(uid_t uid);
+struct susfs_sus_path_uid_filter_bitmap {
+	struct rcu_head                 rcu;
+	unsigned long                   bits[SUSFS_UID_FILTER_BITMAP_LEN];
+};
+
 static struct susfs_sus_path_uid_filter_bitmap __rcu *sus_path_uid_filter_bitmap;
 static DEFINE_MUTEX(susfs_mutex_lock_sus_path_uid_filter);
 /*

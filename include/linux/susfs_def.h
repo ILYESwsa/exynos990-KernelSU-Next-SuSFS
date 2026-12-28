@@ -2,6 +2,7 @@
 #define KSU_SUSFS_DEF_H
 
 #include <linux/bits.h>
+#include <linux/cred.h>
 #include <linux/version.h> // We need check kernel version.
 #include <linux/bitmap.h>
 
