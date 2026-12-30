@@ -21,12 +21,10 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 
 case "$MODEL" in
   x1s)   CODENAMES="x1s x1slte"; BDEV="Galaxy S20    SM-G980F"; BANNER="BakaSU  (Exynos 990)"; KSTR="Galaxy S20 4G (SM-G980F / Exynos 990)" ;;
-  g985f) CODENAMES="y2s y2slte"; BDEV="Galaxy S20+   SM-G985F"; BANNER="BakaSU  (Exynos 990)"; KSTR="Galaxy S20+ 4G (SM-G985F / Exynos 990) - upstream boot-TESTED config (A/B diagnostic)" ;;
-  *)     echo "Unknown model '$MODEL' (x1s|g985f)"; exit 1 ;;
+  *)     echo "Unknown model '$MODEL' (x1s)"; exit 1 ;;
 esac
 case "$MODEL" in
   x1s)   ZP="BakaSU" ;;
-  g985f) ZP="G985F-BakaSU" ;;
 esac
 case "$FLAVOR" in
   ksu)    ZIP="${ZP}_AK3_G980F_S20.zip"; KLINE="Kernel: Samsung 4.19.87 + BakaSU manual hooks" ;;

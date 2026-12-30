@@ -26,8 +26,7 @@ while getopts "m:f:" o; do case $o in
 esac; done
 case "$MODEL" in
   x1s)   BASE=exynos9830-x1slte_defconfig ;;  # Galaxy S20 4G SM-G980F (our target)
-  g985f) BASE=exynos9830-y2slte_defconfig ;;  # Galaxy S20+ 4G SM-G985F (upstream boot-TESTED config; A/B diagnostic)
-  *)     echo "Unknown model '$MODEL' (x1s|g985f)"; exit 1 ;;
+  *)     echo "Unknown model '$MODEL' (x1s)"; exit 1 ;;
 esac
 case "$FLAVOR" in
   ksu|vanilla) ;;
