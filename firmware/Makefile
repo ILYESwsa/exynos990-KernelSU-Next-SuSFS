@@ -39,6 +39,12 @@ fw-external-$(CONFIG_SENSORS_VL53L5_C2) += range_sensor/vl53l5.bin \
 
 fw-shipped-$(CONFIG_FIVE_TEE_DRIVER) += five/ffffffff000000000000000000000072.tlbin
 
+# All CONFIG_*-gated blobs referenced by the x1slte/y2slte defconfigs are now
+# shipped in firmware/ (carved out of the boot-tested upstream G980F Image
+# release 1.1.0: same driver, same fw revision). They probe before /vendor is
+# mounted, so they must be embedded in the Image — most importantly the
+# touchscreen set (tsp_sec/y79a_x1.bin is what the x1slte DTB requests).
+
 quiet_cmd_fwbin = MK_FW   $@
       cmd_fwbin = FWNAME="$(patsubst firmware/%.gen.S,%,$@)";		     \
 		  FWSTR="$(subst /,_,$(subst .,_,$(subst -,_,$(patsubst	     \

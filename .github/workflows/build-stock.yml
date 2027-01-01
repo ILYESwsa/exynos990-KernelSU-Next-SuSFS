@@ -1,0 +1,107 @@
+name: Build stock kernel (x1slte, AERA recovery)
+
+# Builds the PRISTINE stock source: this branch is the first two commits of
+# this repo (Samsung universal9830 / Exynos 990, Linux 4.19.87 + Galaxy S20
+# x1s DTS) plus only the minimal build enablers - no BakaSU/KSU/SuSFS code.
+# Produces the prebuilt Image / dtb.img / dtbo.img for the AERA recovery
+# tree (ILYESwsa/android_device_samsung_exynos990, branch aera-16.0-v2).
+# WiFi (Broadcom BCM4375, bcmdhd_101_16) is built in (=y) by the stock
+# exynos9830-x1slte_defconfig, so no modules are needed.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ stock ]
+
+permissions:
+  contents: read
+
+env:
+  # Pinned toolchains (verified stable for this tree; DO NOT bump to clang 14+,
+  # it miscompiles Exynos 990 early asm -> bootloop):
+  CLANG_URL: https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/252aba16f513a857bc923172f67b0e55e23de35f/clang-r370808.tar.gz
+  GCC49_URL: https://android.googlesource.com/platform/prebuilts/gcc/linux-x86/aarch64/aarch64-linux-android-4.9/+archive/84fb09fafc92a3d9b4d160f049d46c3c784cc941.tar.gz
+
+jobs:
+  build:
+    name: x1slte stock
+    runs-on: ubuntu-22.04
+    timeout-minutes: 300
+
+    steps:
+      - name: Checkout kernel source
+        uses: actions/checkout@v4
+
+      - name: Set up build environment
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential ccache flex \
+            libncurses5-dev libssl-dev lzop zip unzip curl git python3
+
+      - name: Install toolchains
+        run: |
+          mkdir -p ../tc/clang10 ../tc/gcc49
+          echo '>> downloading clang-r370808 (AOSP 10.0.1)...'
+          curl -sL "$CLANG_URL" -o clang.tar.gz
+          tar -xzf clang.tar.gz -C ../tc/clang10
+          ../tc/clang10/bin/clang --version | head -1
+          echo '>> downloading aarch64-linux-android-4.9 (binutils 2.27)...'
+          curl -sL "$GCC49_URL" -o gcc49.tar.gz
+          tar -xzf gcc49.tar.gz -C ../tc/gcc49
+          ls ../tc/gcc49/bin/aarch64-linux-android-ld
+
+      - name: Build kernel (x1slte, stock + recovery fragment)
+        run: |
+          set -o pipefail
+          export PATH="$PWD/../tc/clang10/bin:$PWD/../tc/gcc49/bin:$PATH"
+          export ARCH=arm64 LC_ALL=C
+          # Samsung Kconfig macros ($(PLATFORM_VERSION), $(SEC_BUILD_CONF_VENDOR_BUILD_OS)) REQUIRE these,
+          # or defconfig parsing fails with "syntax error" and drops subsystems (sdcardfs/mali/hall).
+          # PLATFORM_VERSION>=11 also selects bcmdhd_101_16 for BCM4375 in
+          # drivers/net/wireless/broadcom/Makefile.
+          export PLATFORM_VERSION=13 ANDROID_MAJOR_VERSION=t SEC_BUILD_CONF_VENDOR_BUILD_OS=13
+          OUT=out_x1s
+          HCF='-fcommon -Wno-error -Wno-deprecated-declarations -Wno-implicit-function-declaration'
+          KCF='-Wno-unknown-warning-option -fno-builtin-stpcpy -fno-builtin-strlcpy -Wno-error -Wno-strict-prototypes -Wno-old-style-definition -Wno-implicit-function-declaration -Wno-int-conversion -Wno-incompatible-pointer-types -Wno-unused-function -Wno-implicit-int -Wno-format'
+          COMMON="ARCH=arm64 O=$OUT CC=clang CROSS_COMPILE=aarch64-linux-android- CLANG_TRIPLE=aarch64-linux-gnu-"
+          make $COMMON "KBUILD_HOSTCFLAGS=$HCF" "HOSTCFLAGS=$HCF" exynos9830-x1slte_defconfig
+          cat arch/arm64/configs/recovery.config >> "$OUT/.config"
+          make $COMMON "KBUILD_HOSTCFLAGS=$HCF" "HOSTCFLAGS=$HCF" olddefconfig
+          make $COMMON "KBUILD_HOSTCFLAGS=$HCF" "HOSTCFLAGS=$HCF" "KCFLAGS=$KCF" -j"$(nproc)" Image dtbs
+          test -f "$OUT/arch/arm64/boot/Image"
+          test -f "$OUT/arch/arm64/boot/dts/exynos/exynos9830.dtb"
+          test -f "$OUT/arch/arm64/boot/dts/samsung/exynos990-x1slte_eur_open_00.dtbo"
+          test -f "$OUT/arch/arm64/boot/dts/samsung/exynos990-x1slte_eur_open_21.dtbo"
+
+      - name: Pack dtb.img / dtbo.img (mkdtimg, same cfgs as the 5.15 tree)
+        run: |
+          curl -sL -o mkdtimg https://raw.githubusercontent.com/ILYESwsa/yet_another_990_upstream/5.15/toolchain/mkdtimg
+          chmod +x mkdtimg
+          ./mkdtimg cfg_create out_x1s/dtb.img build/dtconfigs/exynos9830.cfg \
+            -d out_x1s/arch/arm64/boot/dts/exynos
+          ./mkdtimg cfg_create out_x1s/dtbo.img build/dtconfigs/x1slte.cfg \
+            -d out_x1s/arch/arm64/boot/dts/samsung
+          ls -la out_x1s/dtb.img out_x1s/dtbo.img out_x1s/arch/arm64/boot/Image
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: stock-x1slte-recovery
+          path: |
+            out_x1s/arch/arm64/boot/Image
+            out_x1s/dtb.img
+            out_x1s/dtbo.img
+            out_x1s/.config
+          if-no-files-found: error
+
+      - name: Upload build log (final .config)
+        if: always()
+        run: cp out_x1s/.config config-x1slte-stock.txt || true
+
+      - name: Upload final kernel config
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: final-kernel-config
+          path: config-x1slte-stock.txt
+          if-no-files-found: ignore
