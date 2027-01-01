@@ -42,11 +42,11 @@ jobs:
         run: |
           mkdir -p ../tc/clang10 ../tc/gcc49
           echo '>> downloading clang-r370808 (AOSP 10.0.1)...'
-          curl -sL "$CLANG_URL" -o clang.tar.gz
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors "$CLANG_URL" -o clang.tar.gz
           tar -xzf clang.tar.gz -C ../tc/clang10
           ../tc/clang10/bin/clang --version | head -1
           echo '>> downloading aarch64-linux-android-4.9 (binutils 2.27)...'
-          curl -sL "$GCC49_URL" -o gcc49.tar.gz
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors "$GCC49_URL" -o gcc49.tar.gz
           tar -xzf gcc49.tar.gz -C ../tc/gcc49
           ls ../tc/gcc49/bin/aarch64-linux-android-ld
 
